@@ -1,0 +1,53 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نمایهٔ برنامه‌های گل‌ها</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#eef5f4;--ink:#14284b;--line:#b9d0d0;--sing:#b3304a;--play:#1f7a82;--say:#d99a1e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1c33;--ink:#e4efee;--line:#2c4364}}
+body{font:16px/1.8 Vazirmatn,Tahoma,sans-serif;background:var(--bg);color:var(--ink);max-width:52rem;margin:auto;padding:1.5rem}
+h1{font-size:2.4rem;margin:0}input,select{font:inherit;padding:.4rem .7rem;background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px}
+input{width:100%;box-sizing:border-box;margin-block:1rem .5rem}option{color:#000;background:#fff}
+details{border-bottom:1px solid var(--line);padding:.6rem 0}summary{cursor:pointer}bdi{unicode-bidi:isolate}
+.bar{display:flex;direction:ltr;height:14px;gap:2px;margin:.7rem 0}.singer{background:var(--sing)}.musician{background:var(--play)}.announcer{background:var(--say)}
+.seg{direction:ltr;text-align:left;border-left:4px solid var(--line);padding-left:.7rem;margin:.5rem 0}a{color:var(--play)}
+</style>
+<h1>برنامه‌های گل‌ها</h1>
+<p>نمایهٔ غیررسمی. شنیدن و جزئیات کامل در <a href="https://golha.co.uk">وب‌سایت پروژهٔ گل‌ها</a>.</p>
+<input id="q" type="search" aria-label="جستجو" placeholder="نام هنرمند، شاعر یا شماره (به لاتین)">
+<select id="series" aria-label="مجموعه"><option value="">همهٔ مجموعه‌ها</option></select>
+<select id="mode" aria-label="دستگاه"><option value="">همهٔ دستگاه‌ها</option></select>
+<p id="count">در حال بارگذاری…</p>
+<p><small>نوار زمان: <span style="color:var(--sing)">■ آواز</span> <span style="color:var(--play)">■ ساز</span> <span style="color:var(--say)">■ دکلمه</span></small></p>
+<div id="list"></div>
+<script>
+const $=id=>document.getElementById(id), el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+const sec=t=>t.split(':').reduce((a,b)=>a*60+ +b,0), norm=s=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f'‘’ʼ]/g,'');
+let all=[];
+function draw(){
+  const q=norm($('q').value),s=$('series').value,m=$('mode').value;
+  const hit=all.filter(p=>(!s||p.series===s)&&(!m||p.modes.includes(m))&&norm([p.series,p.number,...p.people].join(' ')).includes(q));
+  $('count').textContent=hit.length?`${hit.length} برنامه${hit.length>100?' (۱۰۰ تای اول؛ جستجو را دقیق‌تر کنید)':''}`:'برنامه‌ای پیدا نشد.';
+  $('list').replaceChildren(...hit.slice(0,100).map(card));
+}
+function card(p){
+  const d=el('details'),h=el('summary');h.append(el('bdi',`${p.series} ${p.number}`));d.append(h);
+  d.addEventListener('toggle',async()=>{
+    if(!d.open||d.dataset.done)return;
+    try{
+      const x=await (await fetch('data/'+p.path)).json(),bar=el('div','','bar'),a=el('a','صفحهٔ اصلی این برنامه');a.href=x.source;d.append(bar,a);
+      for(const g of x.segments){
+        const i=el('i','',['singer','musician','announcer'].find(r=>g.people.some(n=>n.role===r)));i.style.flex=Math.max(sec(g.end)-sec(g.start),5);bar.append(i);
+        d.append(el('div',`${g.start}–${g.end} ${g.mode||''} · `+g.people.map(n=>n.name+(n.instrument?` (${n.instrument})`:'')+` [${n.role}]`).join(', '),'seg'));
+      }
+      d.dataset.done=1;
+    }catch{d.append(el('p','بارگذاری نشد؛ ببندید و دوباره باز کنید.'))}
+  });
+  return d;
+}
+fetch('data/index.json').then(r=>r.json()).then(j=>{
+  all=j.sort((a,b)=>a.series.localeCompare(b.series)||parseInt(a.number)-parseInt(b.number));
+  for(const [id,v] of [['series',all.map(p=>p.series)],['mode',all.flatMap(p=>p.modes)]])
+    for(const o of [...new Set(v)].sort())$(id).add(new Option(o,o));
+  ['q','series','mode'].forEach(i=>$(i).addEventListener('input',draw));draw();
+}).catch(()=>$('count').textContent='هنوز داده‌ای نیست. اول ورک‌فلو را اجرا کنید.');
+</script>
